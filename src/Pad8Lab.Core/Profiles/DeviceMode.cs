@@ -20,6 +20,7 @@ public sealed record DeviceMode(
     public const string DonglePaired = "dongle_paired";
     public const string Bluetooth = "bluetooth";
     public const string BluetoothXbox = "bluetooth_xbox";
+    public const string BluetoothSinput = "bluetooth_sinput";
 
     public bool Matches(DeviceInfo device) =>
         device.Vendor == Vendor

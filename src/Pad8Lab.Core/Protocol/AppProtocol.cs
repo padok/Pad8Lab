@@ -55,6 +55,12 @@ public static class AppProtocol
         return null;
     }
 
+    /// <summary>A controller setting, in RAM, where it applies at once (the Controller settings tweak). No reply.</summary>
+    public static void SetField(IChannel channel, int number, byte value) => Command(channel, 0x54, (byte)number, value);
+
+    /// <summary>Asks the Controller settings tweak to keep its settings, on its next 100 ms pass. No reply.</summary>
+    public static void SaveSettings(IChannel channel) => Command(channel, 0x55);
+
     /// <summary>Restarts the controller into update mode. No reply.</summary>
     public static void EnterUpdateMode(IChannel channel) => Command(channel, 0x51, 0x00);
 

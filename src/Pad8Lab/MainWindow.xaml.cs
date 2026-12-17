@@ -10,6 +10,7 @@ using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using Pad8Lab.Core;
+using Pad8Lab.Core.Firmware;
 using Pad8Lab.Core.Ops;
 using Pad8Lab.Core.Profiles;
 
@@ -220,16 +221,38 @@ public partial class MainWindow : Window
                 Content = text,
                 Tag = choice,
                 IsChecked = choice.DefaultOn,
-                Margin = new Thickness(0, 0, i == 0 ? 14 : 0, 0),
+                Margin = new Thickness(0, i >= 2 ? 10 : 0, i % 2 == 0 ? 14 : 0, 0),   // two columns, rows apart
             };
             AutomationProperties.SetName(check, choice.Title);
             check.Checked += Choice_Changed;
             check.Unchecked += Choice_Changed;
+            if (choice.Experimental)
+                check.Visibility = Visibility.Collapsed;
             ChoiceList.Children.Add(check);
         }
     }
 
-    private void Choice_Changed(object sender, RoutedEventArgs e) => ApplyButtonState();
+    // experimental choices stay out of sight until asked for (a ticked one stays shown)
+    private void ShowExperimental_Changed(object sender, RoutedEventArgs e)
+    {
+        foreach (var other in ChoiceList.Children.OfType<CheckBox>())
+            if (other.Tag is Choice { Experimental: true })
+                other.Visibility = ShowExperimentalCheck.IsChecked == true || other.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void Choice_Changed(object sender, RoutedEventArgs e)
+    {
+        // choices of one group exclude each other (Bluetooth XInput or SInput)
+        if (sender is CheckBox { IsChecked: true, Tag: Choice { Group: { } group } ticked })
+        {
+            foreach (var other in ChoiceList.Children.OfType<CheckBox>())
+            {
+                if (other.Tag is Choice { Group: { } g } choice && g == group && !ReferenceEquals(choice, ticked))
+                    other.IsChecked = false;
+            }
+        }
+        ApplyButtonState();
+    }
 
     // the keys of every ticked choice, plus the ring code they need
     private IReadOnlyList<string> SelectedTweaks()
@@ -245,7 +268,9 @@ public partial class MainWindow : Window
             if (choice.NeedsRing)
                 keys.Add(Tweaks.RingBase);
         }
-        return keys.Distinct(StringComparer.Ordinal).ToList();
+        if (keys.Count > 0)
+            keys.AddRange(Tweaks.Always);
+        return Tweaks.Resolve(keys);
     }
 
     // maps the device modes onto the status pill, the connection row and the buttons
@@ -350,9 +375,11 @@ public partial class MainWindow : Window
     {
         var ready = !_busy;
         var byCable = _modes.Any(m => ControllerProfile.IsCableMode(m) || m == DeviceMode.Boot);
-        var chosen = ChoiceList.Children.OfType<CheckBox>().Any(check => check.IsChecked == true);
+        var chosen = ChoiceList.Children.OfType<CheckBox>().Any(check => check.IsChecked == true) && BtNameValid();
 
         BackupButton.IsEnabled = ready && byCable;
+        HomeHoldPanel.IsEnabled = ready && SelectedTweaks().Contains("home_hold");   // only with the choice it is installed with
+        HomeHoldPanel.Opacity = HomeHoldPanel.IsEnabled ? 1 : 0.45;
         CheckButton.IsEnabled = ready && byCable && chosen;
 
         var canWrite = ready && byCable && DisclaimerCheck.IsChecked == true;
@@ -525,12 +552,31 @@ public partial class MainWindow : Window
             ShowResult(true, "Backup saved. It holds your unit's bootloader check, calibration and pairing data.");
     }
 
+    private void HomeHoldSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (HomeHoldValue is not null)
+            HomeHoldValue.Text = $"{e.NewValue / 10:0.0} s";
+        _homeHoldTouched |= IsLoaded;
+    }
+
+    private void HomeRestart_Changed(object sender, RoutedEventArgs e) => _homeHoldTouched |= IsLoaded;
+
+    // the Home card's value for the install, once someone set it; untouched, the install keeps what the controller has
+    private bool _homeHoldTouched;
+
+    private string? HomeHoldChoice(IReadOnlyList<string> keys) =>
+        _homeHoldTouched && keys.Contains("home_hold")
+            ? U2cFirmwareCatalog.HomeHoldText((int)Math.Round(HomeHoldSlider.Value), HomeRestartCheck.IsChecked == true)
+            : null;
+
     private async void Check_Click(object sender, RoutedEventArgs e)
     {
         _planChanges = false;
         var keys = SelectedTweaks();   // the boxes are read on the UI thread, the write runs on the pool
+        var name = BtNameBox.Text;
+        var home = HomeHoldChoice(keys);
         var ok = await RunAsync("check", () => _service.Install(
-            keys, write: false, disclaimerAccepted: false, Log, ShowProgress, ReportPlan));
+            keys, write: false, disclaimerAccepted: false, Log, ShowProgress, ReportPlan, name, home));
         if (!ok)
             return;
 
@@ -549,9 +595,13 @@ public partial class MainWindow : Window
 
         var accepted = DisclaimerCheck.IsChecked == true;
         var keys = SelectedTweaks();
+        var name = BtNameBox.Text;
+        var home = HomeHoldChoice(keys);
+        if (home is not null)
+            Log($"Home hold: {home}");
         var ok = await RunAsync("install", () => _service.Install(
             keys, write: true,
-            disclaimerAccepted: accepted, Log, ShowProgress, ReportPlan));
+            disclaimerAccepted: accepted, Log, ShowProgress, ReportPlan, name, home));
         if (!ok)
             return;
 
@@ -579,6 +629,21 @@ public partial class MainWindow : Window
         ShowResult(true, _planChanges
             ? "Original firmware restored and verified. Reconnect the controller; if Windows still shows its old identity, remove it in Settings and pair it again."
             : "The controller already has the original firmware, so nothing was written.");
+    }
+
+    // printable ASCII, no spaces at the ends: what the firmware's name slot accepts; the hint turns red otherwise
+    private bool BtNameValid()
+    {
+        var text = BtNameBox.Text;
+        return text.Length == 0 || (text.All(c => c is >= ' ' and <= '~') && text == text.Trim());
+    }
+
+    private void BtName_Changed(object sender, TextChangedEventArgs e)
+    {
+        if (BtNameHint is null)
+            return;
+        BtNameHint.Foreground = BtNameValid() ? Brush("MutedBrush") : Brush("DangerBrush");
+        ApplyButtonState();
     }
 
     private void Disclaimer_Changed(object sender, RoutedEventArgs e)

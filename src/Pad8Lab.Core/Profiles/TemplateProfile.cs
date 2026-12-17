@@ -70,7 +70,7 @@ public static class TemplateProfile
 
         public byte[] Whole(byte[] image) => (byte[])image.Clone();
 
-        public byte[] Build(byte[] stock, IReadOnlyList<string> keys) =>
+        public byte[] Build(byte[] stock, IReadOnlyList<string> keys, IReadOnlyDictionary<string, string>? names = null) =>
             throw Todo(nameof(Build));
 
         public FirmwareState Identify(byte[] bankA) => FirmwareState.Unknown;

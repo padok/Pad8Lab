@@ -461,7 +461,7 @@
                                     <StackPanel Grid.Column="1" Margin="12,1,14,0">
                                         <TextBlock Text="Install the tweaks" Style="{StaticResource H2}"/>
                                         <TextBlock x:Name="InstallHelpText" Style="{StaticResource Muted}" Margin="0,3,0,0"
-                                                   Text="Choose either option or both. Only selected tweaks are installed and verified."/>
+                                                   Text="Choose one Bluetooth mode (XInput or SInput) and any other tweaks you want. Only the selected tweaks are installed, and each is checked afterwards."/>
                                     </StackPanel>
                                     <StackPanel Grid.Column="2" VerticalAlignment="Center">
                                         <Button x:Name="InstallButton" AutomationProperties.AutomationId="InstallButton" Style="{StaticResource PrimaryButton}" Width="186"
@@ -477,9 +477,62 @@
                                                 Content="Check first (no write)"/>
                                     </StackPanel>
 
-                                    <!-- two independent tweaks, both visible so nobody has to hunt for them -->
-                                    <UniformGrid x:Name="ChoiceList" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2"
-                                                 Columns="2" Margin="12,10,0,0"/>
+                                    <!-- the tweaks, all visible so nobody has to hunt for them; the two Bluetooth modes side by side -->
+                                    <StackPanel Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Margin="12,10,0,0">
+                                        <UniformGrid x:Name="ChoiceList" Columns="2"/>
+                                        <!-- the name the controller shows when pairing, with either Bluetooth mode -->
+                                        <Grid Margin="0,12,0,0">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="Bluetooth name" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center"
+                                                       Foreground="{StaticResource TextBrush}" Margin="0,0,12,0"/>
+                                            <TextBox x:Name="BtNameBox" Grid.Column="1" AutomationProperties.AutomationId="BtNameBox"
+                                                     AutomationProperties.Name="Bluetooth name" MaxLength="27"
+                                                     Background="#0A0D14" Foreground="#DCE4F2" CaretBrush="#DCE4F2"
+                                                     BorderBrush="#2A3150" BorderThickness="1" Padding="7,4" FontSize="12.5"
+                                                     TextChanged="BtName_Changed"/>
+                                        </Grid>
+                                        <TextBlock x:Name="BtNameHint" FontSize="11.5" TextWrapping="Wrap" Margin="0,4,0,0"
+                                                   Foreground="{StaticResource MutedBrush}"
+                                                   Text="Up to 27 letters, digits, spaces and punctuation. Empty keeps the name the controller has (stock: its usual name). Pair again after a change."/>
+                                        <!-- the Home hold, installed with the firmware when Home hold time is ticked -->
+                                        <StackPanel x:Name="HomeHoldPanel" Margin="0,12,0,0">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="48"/>
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Text="Home hold" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center"
+                                                           Foreground="{StaticResource TextBrush}" Margin="0,0,12,0"/>
+                                                <Slider x:Name="HomeHoldSlider" Grid.Column="1" AutomationProperties.AutomationId="HomeHoldSlider"
+                                                        AutomationProperties.Name="Home hold time" Minimum="10" Maximum="63" Value="25"
+                                                        SmallChange="1" LargeChange="5" TickFrequency="1" IsSnapToTickEnabled="True"
+                                                        VerticalAlignment="Center" ValueChanged="HomeHoldSlider_ValueChanged"/>
+                                                <TextBlock x:Name="HomeHoldValue" AutomationProperties.AutomationId="HomeHoldValue" Grid.Column="2"
+                                                           FontSize="12.5" Foreground="{StaticResource TextBrush}" Text="2.5 s"
+                                                           HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                                            </Grid>
+                                            <CheckBox x:Name="HomeRestartCheck" AutomationProperties.AutomationId="HomeRestartCheck"
+                                                      AutomationProperties.Name="Other input restarts the hold"
+                                                      Style="{StaticResource DisclaimerCheck}" Margin="0,6,0,0"
+                                                      Checked="HomeRestart_Changed" Unchecked="HomeRestart_Changed">
+                                                <TextBlock TextWrapping="Wrap" FontSize="12"
+                                                           Text="Other input restarts the hold: any button but B and X, a trigger or a stick, so Home works as a modifier, such as Steam + right stick."/>
+                                            </CheckBox>
+                                            <TextBlock FontSize="11.5" TextWrapping="Wrap" Margin="0,4,0,0" Foreground="{StaticResource MutedBrush}"
+                                                       Text="With Home hold time ticked. How long Home must be held on battery to turn the controller off (8BitDo's is 2.5 s); part of the firmware, so it works in every mode. Untouched, it keeps what the controller has. The controller itself cuts the power after about 10 s."/>
+                                        </StackPanel>
+                                        <!-- apart from the choices: it shows more of them, it isn't one -->
+                                        <CheckBox x:Name="ShowExperimentalCheck" AutomationProperties.AutomationId="ShowExperimentalCheck"
+                                                  AutomationProperties.Name="Show experimental choices"
+                                                  Style="{StaticResource DisclaimerCheck}" Margin="0,14,0,0" HorizontalAlignment="Right"
+                                                  Checked="ShowExperimental_Changed" Unchecked="ShowExperimental_Changed">
+                                            <TextBlock Text="Show experimental choices" FontSize="11.5" Foreground="{StaticResource MutedBrush}"/>
+                                        </CheckBox>
+                                    </StackPanel>
 
                                     <Rectangle Grid.Row="2" Grid.ColumnSpan="3" Height="1" Fill="#2A3150" Margin="0,10,0,8"/>
 

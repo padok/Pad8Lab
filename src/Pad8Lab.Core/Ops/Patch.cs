@@ -65,13 +65,14 @@ public static class Patch
     }
 
     public static Plan PlanPatch(ControllerProfile profile, IChannel channel, Backup backup, byte[] stock,
-        IReadOnlyList<string> keys, string mode = DeviceMode.Boot)
+        IReadOnlyList<string> keys, string mode = DeviceMode.Boot, string? name = null, string? homeHold = null)
     {
         var layout = profile.Layout;
         CheckUnit(profile, channel, backup, mode);
         CheckNoPendingUpdate(profile, channel, mode: mode);
         var current = CurrentBankA(profile, channel, mode);
-        var replacing = profile.Identify(current) is null;
+        var known = profile.Identify(current);
+        var replacing = known is null;
         var firmware = profile.TargetForStock(stock) ?? profile.Primary;
         if (replacing)   // the whole bank A is written from stock either way, so the supported versions are all that matter
         {
@@ -89,7 +90,31 @@ public static class Patch
         byte[] targetBank;
         try
         {
-            targetBank = firmware.Catalog.Build(stock, keys);
+            // the chosen name goes to every tweak that writes one (the Bluetooth mode); without one, a name the controller
+            // already holds is kept, so a later install doesn't quietly rename it, also when it moves to the other
+            // Bluetooth mode (a name chosen for one mode, not that mode's default, goes along)
+            var held = known?.State.Names;
+            var names = new Dictionary<string, string>();
+            foreach (var key in keys)
+            {
+                if (firmware.Catalog.All.TryGetValue(key, out var recipe) && recipe.Name is not null)
+                {
+                    var given = recipe.Group == "bt_mode" ? name : key == "home_hold" ? homeHold : null;
+                    var text = string.IsNullOrWhiteSpace(given)
+                        ? held?.GetValueOrDefault(key) ?? held?.Where(h => h.Key != key
+                              && firmware.Catalog.All.TryGetValue(h.Key, out var other) && other.Group is not null
+                              && other.Group == recipe.Group && h.Value != other.Name?.Default).Select(h => h.Value).FirstOrDefault()
+                        : given.Trim();
+                    if (text is not null && text != recipe.Name.Default)
+                        names[key] = text;
+                }
+            }
+            if (!string.IsNullOrWhiteSpace(name)
+                && !keys.Any(k => firmware.Catalog.All.TryGetValue(k, out var r) && r.Group == "bt_mode"))
+                throw new OpException("A Bluetooth name needs one of the Bluetooth modes (XInput or SInput) ticked. Nothing was written.");
+            if (!string.IsNullOrWhiteSpace(homeHold) && !keys.Contains("home_hold"))
+                throw new OpException("A Home hold time needs Home hold time ticked. Nothing was written.");
+            targetBank = firmware.Catalog.Build(stock, keys, names);
         }
         catch (RecipeException e)
         {

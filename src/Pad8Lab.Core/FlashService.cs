@@ -64,7 +64,7 @@ public sealed class FlashService
 
     /// <summary>Check (write: false) or install the chosen tweaks.</summary>
     public void Install(IReadOnlyList<string> tweaks, bool write, bool disclaimerAccepted,
-        Action<string> log, Action<string, int, int> progress, Action<Plan>? planned = null) => WithLock(() =>
+        Action<string> log, Action<string, int, int> progress, Action<Plan>? planned = null, string? name = null, string? homeHold = null) => WithLock(() =>
     {
         NeedAccept(write, disclaimerAccepted);
         var device = Pick(DeviceMode.Boot, DeviceMode.Cable, DeviceMode.Cable360);
@@ -85,7 +85,7 @@ public sealed class FlashService
         {
             var backup = BackupFor(device.Profile, channel, mode, recognised: false);
             stock ??= StockFor(device.Profile, backup);
-            return Patch.PlanPatch(device.Profile, channel, backup, stock, keys, mode);
+            return Patch.PlanPatch(device.Profile, channel, backup, stock, keys, mode, name, homeHold);
         }
 
         PlanAndWrite(device, write, MakePlan, Installed, log, progress, planned);
